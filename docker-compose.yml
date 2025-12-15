@@ -1,0 +1,12 @@
+version: '3'
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    volumes:
+       # Персистентные данные
+       - ./data:/usr/src/app/data
+       - ./logs:/usr/src/app/logs
+    environment:
+      BOT_TOKEN: ${BOT_TOKEN}
+      GROUP_ID: ${GROUP_ID}
