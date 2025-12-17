@@ -152,7 +152,12 @@ def register_handlers(dp, bot, storage, logger, log_dir, group_id):
         reply_to = message.reply_to_message
         user_id = storage.get_user_id(reply_to.message_id)
         if not user_id:
-            await bot.send_message(group_id, "Не удалось определить адресата.")
+            user_hint = (
+                "Не удалось определить адресата для ответа.\n"
+                "Убедитесь, что вы отвечаете (reply) на ПЕРЕСЛАННОЕ сообщение пользователя,\n"
+                "а не на служебный текст бота (""Заявка от"" или другие подписи)."
+            )
+            await bot.send_message(group_id, user_hint, reply_to_message_id=reply_to.message_id)
             logger.log_error(f"No mapping for {reply_to.message_id}", log_dir)
             return
 
@@ -175,9 +180,15 @@ def register_handlers(dp, bot, storage, logger, log_dir, group_id):
                 await bot.send_message(chat_id=user_id, text="Сообщение получено.")
             logger.log_reply(f"Reply sent to {user_id}", log_dir)
         except Exception as e:
-            error_msg = f"Не удалось доставить ответ (ID: {user_id})"
+            exc_text = str(e)
+            error_msg = (
+                f"Не удалось доставить ответ пользователю (ID: {user_id}).\n"
+                f"Ошибка: {exc_text}\n"
+                "Возможные причины: пользователь заблокировал бота, недоступен, или бот не имеет прав."
+            )
+            # отправляем разъяснение в группу, чтобы оператор увидел причину
             await bot.send_message(group_id, error_msg, reply_to_message_id=message.message_id)
-            logger.log_error(f"Delivery failed: {e}", log_dir)
+            logger.log_error(f"Delivery failed to {user_id}: {exc_text}", log_dir)
 
     # contact
     async def _handle_contact(message: types.Message):
