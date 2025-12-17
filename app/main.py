@@ -1,54 +1,42 @@
-# main.py
-"""
-Главный файл бота поддержки
-Инициализация и запуск всех компонентов
-"""
 import asyncio
+import os
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 
-# Импорты конфигурации и утилит
-from utils.config import BOT_TOKEN
-from utils.storage import init_db
-from utils.logger import log_event
+from dotenv import load_dotenv
 
-# Импорты обработчиков
-from handlers import start_command, user_messages, group_replies
+load_dotenv()
+BOT_TOKEN = os.getenv("BOT_TOKEN")
+GROUP_ID = int(os.getenv("GROUP_ID") or 0)
+
+# Папки
+BASE_DIR = os.getcwd()
+DATA_DIR = os.path.join(BASE_DIR, "data")
+LOG_DIR = os.path.join(BASE_DIR, "logs")
+os.makedirs(DATA_DIR, exist_ok=True)
+os.makedirs(LOG_DIR, exist_ok=True)
+
+DB_PATH = os.path.join(DATA_DIR, "bot.db")
+
+# utils will be initialized in main
+from utils import storage, logger
+
+bot = Bot(token=BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+dp = Dispatcher()
 
 
 async def main():
-    """
-    Точка входа в приложение
-    
-    1. Инициализирует базу данных
-    2. Создаёт бота и диспетчер
-    3. Регистрирует роутеры обработчиков
-    4. Запускает long polling
-    """
-    # Инициализация БД
-    init_db()
-    
-    # Создание бота
-    bot = Bot(
-        token=BOT_TOKEN,
-        default=DefaultBotProperties(parse_mode=ParseMode.HTML)
-    )
-    
-    # Создание диспетчера
-    dp = Dispatcher()
-    
-    # Регистрация роутеров обработчиков
-    # Порядок важен: start_command должен быть первым
-    dp.include_router(start_command.router)
-    dp.include_router(user_messages.router)
-    dp.include_router(group_replies.router)
-    
-    # Логирование старта
-    log_event("Bot started")
-    print("🚀 Бот запущен и готов к работе!")
-    
-    # Запуск long polling
+    # Инициализация storage и логгера
+    storage.init(DB_PATH)
+    logger.init_logger(LOG_DIR)
+    logger.log_event("Bot started", LOG_DIR)
+
+    # Регистрация обработчиков
+    from handlers.handlers import register_handlers
+    register_handlers(dp, bot, storage, logger, LOG_DIR, GROUP_ID)
+
+    # Запуск polling
     await dp.start_polling(bot)
 
 
